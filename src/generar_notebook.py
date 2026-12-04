@@ -21,21 +21,21 @@ Este notebook contiene **todo el trabajo en un solo lugar**: desde la descarga d
 | Parte | # | Sección |
 |---|---|---|
 | **I. Bitcoin y sus datos** | 0 | Contexto: qué es Bitcoin, oferta finita y halving |
-| | 1 | Pregunta de investigación |
+| | 1 | Pregunta de investigación e **hipótesis falsables** |
 | | 2 | Preparación del entorno |
 | | 3 | Construcción de la base de datos de velas |
 | | 4 | La historia de Bitcoin en sus velas: hitos, eventos y halvings |
 | | 5 | Benchmark: Bitcoin contra otros mercados |
 | **II. La caza de patrones** | 6 | Anatomía de cada vela y la respuesta de cada día |
 | | 7 | **¿Qué patrones esconden las velas?** |
-| **III. ¿Sirven para predecir?** | 8 | Baselines y simulaciones de Monte Carlo |
-| | 9 | CNN: la red que mira la foto de las velas |
-| | 10 | LSTM: la red recurrente que lee las velas |
-| | 11 | Rivales pre-entrenados (Kronos, Chronos-2) |
+| **III. ¿Sirven para predecir?** | 8 | Baselines, Monte Carlo y regresión logística |
+| | 9 | CNN: la red que mira la foto de las velas (ventana e hiperparámetros) |
+| | 10 | LSTM: la red recurrente que lee las velas (+ fase del halving) |
+| | 11 | Rivales pre-entrenados (Kronos, Chronos-2) y ensamble |
 | | 12 | El examen final en el ciclo actual |
 | | 13 | Anatomía de los errores |
 | **IV. Cierre** | 14 | Lo que probamos y descartamos |
-| | 15 | Conclusiones |
+| | 15 | Conclusiones, veredicto de cada hipótesis y limitaciones |
 
 > **Cómo usarlo:** en Colab, `Entorno de ejecución → Cambiar tipo → T4 GPU` y después `Ejecutar todas`. Con `MODO_RAPIDO = True` (sección 2) corre en pocos minutos para probar que no haya errores.
 """)
@@ -99,9 +99,40 @@ Es una pregunta **exploratoria**: primero buscamos qué patrones aparecen en las
 - **Datos:** solo **velas diarias** de Bitcoin (≈5.000 desde 2013). Las semanales se usan solo para dibujar los ciclos: son muy pocas para entrenar.
 - **Dos redes que miran las mismas velas de dos maneras:** la **CNN** mira la **foto** de las velas, como un trader; la **LSTM** las **lee** una por una, en orden y con memoria.
 
-### Hipótesis (parte predictiva)
-- **H0 (mercado eficiente):** el precio ya incorpora la información de las velas pasadas: ningún modelo supera al azar de forma consistente.
-- **H1:** las velas tienen un poder predictivo débil pero real.
+### Hipótesis general (parte predictiva)
+- **Hipótesis nula, mercado eficiente:** el precio ya incorpora la información de las velas pasadas, así que ningún modelo supera de forma consistente a una estrategia que no mira las velas.
+- **Hipótesis alternativa:** las velas tienen un poder predictivo débil pero real.
+
+### 🔬 Las hipótesis de cada experimento (definidas ANTES de ver los resultados)
+Cada experimento parte de una hipótesis **falsable**: antes de correrlo escribimos **qué resultado la respaldaría y cuál la refutaría**. Así la conclusión no depende de cómo "leamos" los números después. Refutar una hipótesis **no es un fracaso**: si el experimento está bien diseñado, también es una conclusión válida.
+
+**El criterio para las hipótesis predictivas (el mismo para todos los modelos).** Un modelo "anticipa la semana siguiente" solo si en el **test** (el ciclo actual, que nadie vio) cumple **las dos** condiciones:
+1. **Mejora práctica:** su *accuracy* supera en **al menos 2 puntos** a la de la **clase mayoritaria** (decir siempre la clase más frecuente del **entrenamiento**, que es "sube"). Es la vara que propusieron los profesores: en un problema así, 2-3 puntos ya son un resultado interesante.
+2. **No es suerte:** su *balanced accuracy* supera al azar con **p corregido (Holm) < 0,05**, contando todos los modelos que rinden el examen.
+
+Si cumple una sola, lo reportamos como **indicio** (algo hay, pero no alcanza para afirmarlo). Si no cumple ninguna, la hipótesis queda **refutada**.
+
+**El criterio para las decisiones de diseño** (ventana, hiperparámetros, variables nuevas): se decide **solo en validación**, y un cambio se adopta si mejora **más que el ruido**, es decir, más de **un desvío** entre repeticiones con semillas distintas. Si no, nos quedamos con la opción más simple.
+
+| # | Experimento | Hipótesis | Se respalda si... | Se refuta si... | Sección |
+|---|---|---|---|---|---|
+| H1 | Patrones de los libros | algún patrón clásico cambia lo que pasa la semana siguiente, y sigue funcionando hoy | p Holm < 0,05 **y** el efecto mantiene el signo en validación y en el ciclo actual | p Holm ≥ 0,05, o el efecto se apaga fuera del entrenamiento | 7.1, 7.6 |
+| H2 | Planilla del profe | después de 3 velas verdes (sharpe > 0,9) es más probable subir más de 3% en 3 ruedas | P(sube > 3% \| sharpe > 0,9) > P(sube > 3%) con p < 0,05 | la diferencia es ≤ 0 o p ≥ 0,05 | 7.2 |
+| H3 | Fase del halving (descriptiva) | la forma de las velas depende del año del ciclo | prueba χ² con p < 0,05 | p ≥ 0,05 | 7.3 |
+| H4 | Familias de la máquina | alguna familia de velas encontrada sin supervisión anticipa la semana siguiente y sigue vigente | p Holm < 0,05 **y** mismo signo en validación y ciclo actual | lo contrario | 7.4, 7.6 |
+| H5 | Reglas simples y Monte Carlo | la persistencia ("la semana sigue como la anterior") o simular con la historia reciente anticipan la semana | criterio predictivo | criterio predictivo | 8, 12 |
+| H6 | Regresión logística | un modelo lineal con las variables de la planilla del profe anticipa la semana | criterio predictivo | criterio predictivo | 8.3, 12 |
+| H7 | CNN | la **foto** de las velas anticipa la semana | criterio predictivo | criterio predictivo | 9, 12 |
+| H8 | LSTM | la **secuencia** de las velas anticipa la semana | criterio predictivo | criterio predictivo | 10, 12 |
+| H9 | Foto vs secuencia | la CNN y la LSTM rinden distinto: importa *cómo* se miran las velas | en validación difieren más de un desvío **y** en el test el orden se mantiene | difieren menos de un desvío, o el orden se invierte en el test | 10.6, 12 |
+| H10 | Ventana | mirar más pasado da más información | en al menos una de las dos redes, la ventana elegida es más larga que la mínima (5 velas): la más corta queda más de un desvío abajo de la mejor | en las dos redes, la ventana más corta empata con la mejor | 9.4, 10.4 |
+| H11 | Hiperparámetros | ajustar tasa de aprendizaje, dropout y tamaño mejora la red respecto de la configuración estándar | en al menos una de las dos redes, la mejor combinación supera a la estándar por más de un desvío en validación | en las dos, la estándar queda dentro de un desvío | 9.5, 10.5 |
+| H12 | Fase del halving como variable | si la red sabe en qué momento del ciclo está, anticipa mejor | en al menos una de las dos redes mejora en validación por más de un desvío (si pasa, ese modelo rinde el examen) | en ninguna mejora más que el ruido | 10.7 |
+| H13 | Pre-entrenados | un modelo que vio miles de millones de velas (Kronos) o de series (Chronos-2) anticipa la semana | criterio predictivo, sin empeorar en el "examen limpio" | criterio predictivo | 11, 12 |
+| H14 | Ensamble | combinar dos modelos (operar solo cuando coinciden) anticipa mejor que cada uno por separado | en validación supera a sus dos componentes **y** cumple el criterio predictivo en el test | lo contrario | 11.5, 12 |
+| H15 | Más datos | entrenar también con acciones de EE.UU. u otras criptos mejora las redes | mejora en validación por más de 0,01 de *balanced accuracy* | no mejora | 14.2, 14.3 |
+
+La sección 15 cierra con el **veredicto** de cada una (respaldada, indicio o refutada), calculado automáticamente con los números de la corrida.
 
 ### 🪜 La escalera de preguntas
 | # | Pregunta | Cómo la respondemos | Sección |
@@ -119,6 +150,8 @@ Es una pregunta **exploratoria**: primero buscamos qué patrones aparecen en las
 | 11 | **¿Alguno le gana al azar en el ciclo actual?** | examen final con p-valores corregidos | 12 |
 | 12 | ¿Por qué se equivocan? | anatomía de los errores | 13 |
 | 13 | ¿Qué más probamos y por qué lo descartamos? | descartes | 14 |
+
+La escalera es **el recorrido** del trabajo; las hipótesis H1-H15 son **lo que se pone a prueba** en cada paso.
 """)
 
 # =====================================================================
@@ -136,7 +169,7 @@ Instalamos y cargamos las librerías:
 Colab trae todo menos `mplfinance` y `yfinance`, así que los instalamos.
 
 ### ⚙️ Configuración de la corrida
-`MODO_RAPIDO = True` corre **todo el notebook en pocos minutos**, con muy poco entrenamiento: sirve **solo para comprobar que no haya errores**, y sus resultados **no valen** (las conclusiones salen marcadas como provisorias). Para el informe: `MODO_RAPIDO = False` y **GPU activada** (Entorno de ejecución → Cambiar tipo → T4 GPU). La corrida completa puede tardar cerca de una hora.
+`MODO_RAPIDO = True` corre **todo el notebook en pocos minutos**, con muy poco entrenamiento: sirve **solo para comprobar que no haya errores**, y sus resultados **no valen** (las conclusiones salen marcadas como provisorias). Para el informe: `MODO_RAPIDO = False` y **GPU activada** (Entorno de ejecución → Cambiar tipo → T4 GPU). La corrida completa puede tardar entre una hora y media y dos horas (la búsqueda de hiperparámetros y Kronos sobre la validación son lo más lento).
 """)
 code(r"""
 !pip install -q mplfinance yfinance
@@ -1325,6 +1358,9 @@ def planilla(df):
     hammer = ((np.minimum(o, c) - l) > 2 * cuerpo) & ((h - np.maximum(o, c)) < 0.2 * cuerpo)
     t = pd.DataFrame({"sharpe": sharpe, "fut3": fut3, "vara": vara, "hammer": hammer}).dropna()
     cond, cond_neg = t["sharpe"] > 0.9, t["sharpe"] < -0.9
+    # H2: ¿la diferencia P(>3% | sharpe > 0,9) − P(>3%) es más grande que la de ubicar la condición en fechas al azar?
+    exito = (t["fut3"] > 0.03).to_numpy()
+    _, p_h2 = p_desplazamiento(lambda m: exito[m].mean() - exito.mean() if m.any() else 0, cond.to_numpy())
     return {
         "días": len(t),
         "P(fut3 > 3%)": (t["fut3"] > 0.03).mean(),
@@ -1334,6 +1370,7 @@ def planilla(df):
         "P(fut3 > 3% | HAMMER)": (t.loc[t["hammer"], "fut3"] > 0.03).mean(),
         "P(fut3 > 1 desvío)": (t["fut3"] > t["vara"]).mean(),
         "P(fut3 > 1 desvío | sharpe > 0,9)": (t.loc[cond, "fut3"] > t.loc[cond, "vara"]).mean(),
+        "p (sharpe > 0,9 vs sin condición)": p_h2,
     }
 
 tabla_planilla = {"Bitcoin (2013-hoy)": planilla(d.loc[INICIO:])}
@@ -1507,7 +1544,7 @@ Como la app que reconoce una canción por un pedacito: tomamos las **últimas 30
 
 - Solo se comparan ventanas que **terminan antes** de que empiecen las velas de hoy (sin solaparse) y que tienen 30 días de "después" conocidos.
 - Entre las 5 elegidas dejamos al menos 30 días de distancia, para que no sean la misma semana corrida un día.
-- Es la misma idea que el baseline "gemela del pasado" (9.5), que mide si este método acierta en general.
+- Es la misma idea que el baseline "gemela del pasado" (9.6), que mide si este método acierta en general.
 """)
 code(r"""
 N_SHAZAM, DESPUES = 30, 30
@@ -1601,7 +1638,7 @@ md(r"""
 
 ## 8.1 Baselines
 
-Antes de entrenar redes, necesitamos saber **cuánto acierta alguien que no usa deep learning**. Si una red no le gana a esto, no sirve.
+Antes de entrenar redes, necesitamos saber **cuánto acierta alguien que no usa deep learning**. Si una red no le gana a esto, no sirve. Vamos de lo más simple a lo más complejo: reglas fijas (8.1), simulaciones de Monte Carlo (8.2) y un modelo de *machine learning* simple (8.3).
 
 | Baseline | Regla | Qué representa |
 |---|---|---|
@@ -1609,7 +1646,7 @@ Antes de entrenar redes, necesitamos saber **cuánto acierta alguien que no usa 
 | **Siempre "sube"** | la clase más común en entrenamiento | "Bitcoin siempre sube" |
 | **Martillo** | si hoy hay martillo después de una semana bajista → "sube"; si no → "lateral" | el análisis técnico de libro (el detector de la planilla del profe) |
 | **Inercia** | si la semana pasada subió fuerte → "sube"; si bajó fuerte → "baja"; si no → "lateral" | "la tendencia sigue" |
-| **Gemela del pasado** *(9.5)* | busca la foto de velas más parecida del entrenamiento y repite lo que pasó después | "este patrón se parece a..." (como el ejemplo de LLY del profe) |
+| **Gemela del pasado** *(9.6)* | busca la foto de velas más parecida del entrenamiento y repite lo que pasó después | "este patrón se parece a..." (como el ejemplo de LLY del profe) |
 
 ### ¿Cómo medimos? *Balanced accuracy*
 Es el **promedio del acierto dentro de cada clase**: (acierto en los días que subió + acierto en los que bajó + acierto en los laterales) / 3.
@@ -1693,6 +1730,77 @@ for nombre, proba in PROBAS_MC.items():
     anotar(f"8.2 {nombre}: balanced accuracy en validación = {bal_acc(PREDICCIONES[nombre], 'val'):.3f} | "
            f"probabilidad media (baja, lateral, sube) = {np.round(proba[mascara['val']].mean(0), 3)}")
 """)
+md(r"""
+## 8.3 Un modelo de *machine learning* simple: regresión logística con las variables de la planilla del profe
+
+Entre las **reglas fijas** (martillo, persistencia) y el **deep learning** (CNN, LSTM) falta un escalón: un modelo que **aprende de los datos** pero es **simple y transparente**. Si una regresión logística rinde igual que las redes, las redes no aportan nada; si las redes la superan, la complejidad se justifica (**hipótesis H6**).
+
+| Decisión | Qué elegimos | En base a qué |
+|---|---|---|
+| **Modelo** | regresión logística multinomial (3 clases) | es el modelo de clasificación más simple que aprende: una suma ponderada de variables por cada clase. Sus **coeficientes se pueden leer** (qué variable empuja hacia "sube" o hacia "baja") |
+| **Variables** | las de la planilla del profe: proporciones de cuerpo y mechas, dirección, martillo, "sharpe" de 3 ruedas, más el retorno de las últimas 3 ruedas y de la última semana (en volatilidades) y el nivel de volatilidad | son las variables que el profe ya usa para modelar velas: así medimos si **su** enfoque, llevado a un modelo, anticipa algo |
+| **Sin espiar el futuro** | todas las variables usan solo velas hasta el día *t*; la estandarización (media y desvío) se calcula **solo con entrenamiento** | si usáramos la media de todo el período, el modelo vería algo del test |
+| **Pesos por clase** | `class_weight="balanced"` | el mismo criterio que en las redes: que no gane diciendo "sube" de más |
+| **Regularización C** | se prueban 5 valores y se elige el mejor **en validación** | C chico = coeficientes chicos (modelo más prudente); C grande = más libertad para ajustar el entrenamiento |
+""")
+code(r"""
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+
+o_, c_ = d["open"], d["close"]
+VARIABLES_PLANILLA = pd.DataFrame({
+    "prop_cuerpo": d["prop_cuerpo"],
+    "prop_mecha_sup": d["prop_mecha_sup"],
+    "prop_mecha_inf": d["prop_mecha_inf"],
+    "direccion": d["direccion"],
+    "martillo": d["martillo"].astype(float),
+    "sharpe_3_ruedas": (c_ - o_).shift(1).rolling(3).sum() / (c_ - o_).abs().shift(1).rolling(3).sum(),   # igual que la planilla
+    "retorno_3_ruedas": np.log(c_ / c_.shift(3)) / (d["vol_reciente"] / np.sqrt(HORIZONTE) * np.sqrt(3)),
+    "retorno_semana_pasada": np.log(c_ / c_.shift(HORIZONTE)) / d["vol_reciente"],
+    "volatilidad_reciente": np.log(d["vol_reciente"]),
+}).reindex(datos.index).replace([np.inf, -np.inf], np.nan).fillna(0)
+
+escalador = StandardScaler().fit(VARIABLES_PLANILLA[mascara["train"]])     # media y desvío SOLO de entrenamiento
+X_log = escalador.transform(VARIABLES_PLANILLA)
+
+filas = []
+for C in [0.001, 0.01, 0.1, 1, 10]:
+    modelo_log = LogisticRegression(C=C, class_weight="balanced", max_iter=2000).fit(X_log[mascara["train"]], y[mascara["train"]])
+    pred = modelo_log.predict(X_log)
+    filas.append({"C": C, "balanced acc. entrenamiento": bal_acc(pred, "train"), "balanced acc. validación": bal_acc(pred, "val")})
+busqueda_log = pd.DataFrame(filas).set_index("C")
+C_LOG = busqueda_log["balanced acc. validación"].idxmax()
+guardar_tabla(busqueda_log.round(4), "08_3_regresion_logistica_busqueda")
+anotar(f"8.3 Regresión logística: búsqueda de C (elegido C = {C_LOG}):\n" + busqueda_log.round(3).to_string())
+
+modelo_log = LogisticRegression(C=C_LOG, class_weight="balanced", max_iter=2000).fit(X_log[mascara["train"]], y[mascara["train"]])
+PROBAS_LOG = modelo_log.predict_proba(X_log)
+PREDICCIONES["Regresión logística"] = PROBAS_LOG.argmax(1)
+anotar(f"8.3 Regresión logística: balanced accuracy en validación = {bal_acc(PREDICCIONES['Regresión logística'], 'val'):.3f}")
+
+coeficientes = pd.DataFrame(modelo_log.coef_.T, index=VARIABLES_PLANILLA.columns, columns=CLASES)
+guardar_tabla(coeficientes.round(4), "08_3_coeficientes")
+anotar("8.3 Coeficientes (variables estandarizadas; positivo = empuja hacia esa clase):\n" + coeficientes.round(3).to_string())
+
+fig, ejes = plt.subplots(1, 2, figsize=(15, 4.5), gridspec_kw={"width_ratios": [1, 1.4]})
+busqueda_log.plot(ax=ejes[0], marker="o", logx=True, color=["#bbbbbb", "#264653"])
+ejes[0].axhline(1 / 3, color="gray", linestyle="--", label="azar")
+ejes[0].axvline(C_LOG, color="#2a9d55", linestyle=":", label=f"elegido: C = {C_LOG}")
+ejes[0].set_title("¿Cuánta libertad le damos? (C)")
+ejes[0].set_ylabel("Balanced accuracy")
+ejes[0].legend(fontsize=8)
+coeficientes[["baja", "sube"]].plot.barh(ax=ejes[1], color=["#d1495b", "#2a9d55"])
+ejes[1].axvline(0, color="black", linewidth=0.8)
+ejes[1].set_title("¿Qué variable empuja hacia 'baja' o hacia 'sube'?")
+plt.tight_layout()
+guardar_fig("08_3_regresion_logistica")
+plt.show()
+""")
+md(r"""
+**Cómo leerlo:**
+- **Si entrenamiento queda muy por encima de validación** cuando C crece, el modelo empieza a memorizar: por eso elegimos C mirando validación.
+- **Los coeficientes** dicen qué aprendió. Si "retorno de la semana pasada" o "sharpe" pesan hacia "sube", aprendió **inercia** (lo mismo que encontramos en la caza de patrones, 7.6). Si todos son chicos, no encontró nada que usar.
+""")
 
 # =====================================================================
 md(r"""
@@ -1705,7 +1813,7 @@ md(r"""
 - **Hay evidencia de que funciona en finanzas:** Jiang, Kelly & Xiu (*Journal of Finance*, 2023) entrenaron una CNN con imágenes de gráficos de acciones de EE.UU. y encontraron poder predictivo. Nosotros **replicamos esa idea sobre Bitcoin**.
 - **Es el complemento de la red recurrente** (sección 10): la CNN mira **toda la foto de golpe**; la LSTM **lee las velas una por una**. Comparar las dos responde si importa *cómo* se miran las velas.
 
-El camino de la CNN tiene 4 pasos: **la foto** (9.2) → **la arquitectura** (9.3) → **cuántas velas mirar** (9.4) → **el modelo final** (9.5).
+El camino de la CNN tiene 5 pasos: **la foto** (9.2) → **la arquitectura** (9.3) → **cuántas velas mirar** (9.4) → **los hiperparámetros** (9.5) → **el modelo final** (9.6).
 """)
 md(r"""
 ## 9.2 La foto: cómo convertimos las velas en una imagen
@@ -1805,7 +1913,7 @@ FOTO  1 canal × 64 alto × 3N ancho
 | Decisión | Qué elegimos | En base a qué |
 |---|---|---|
 | **Función de error** | *cross-entropy* **con pesos por clase** | En entrenamiento hay más días de "sube" (39%) que de "baja" (27%): sin pesos, la red aprende a decir "sube" de más. Los pesos compensan. |
-| **Optimizador** | Adam, tasa de aprendizaje 0,001 | Es el estándar: funciona bien sin ajuste fino. |
+| **Optimizador** | Adam, tasa de aprendizaje 0,001 | Es el estándar y funciona bien sin ajuste fino. Igual **lo ponemos a prueba** en 9.5, junto con el dropout. |
 | **Regularización** | *weight decay* 0,0001 | Penaliza pesos grandes: otra defensa contra memorizar. |
 | **Lotes de 128 fotos** | | Equilibrio entre velocidad y estabilidad. |
 | ***Early stopping*** | frena si el error en **validación** no mejora en 6 épocas | Es la forma objetiva de decidir **cuándo parar**: después de ese punto, la red empieza a memorizar el entrenamiento. |
@@ -1813,8 +1921,11 @@ FOTO  1 canal × 64 alto × 3N ancho
 """)
 code(r"""
 class CNNVelas(nn.Module):
-    def __init__(self):
+    # dropout, tasa de aprendizaje (lr) y canales tienen valores estándar; en 9.5 se prueban otros (hiperparámetros)
+    # canales = 1 (solo la foto) o 3 (la foto + 2 canales con la fase del halving, sección 10.7)
+    def __init__(self, dropout=0.5, lr=1e-3, canales=1):
         super().__init__()
+        self.tasa_aprendizaje = lr                 # la usa entrenar() para el optimizador
         def bloque(entrada, salida):
             return nn.Sequential(
                 nn.Conv2d(entrada, salida, kernel_size=(5, 3), padding=(2, 1)),   # filtro de 5 alto x 3 ancho (1 vela)
@@ -1822,10 +1933,10 @@ class CNNVelas(nn.Module):
                 nn.LeakyReLU(0.01),                                               # activación
                 nn.MaxPool2d((2, 1)),                                             # alto a la mitad, ancho igual
             )
-        self.convoluciones = nn.Sequential(bloque(1, 16), bloque(16, 32), bloque(32, 64))
+        self.convoluciones = nn.Sequential(bloque(canales, 16), bloque(16, 32), bloque(32, 64))
         self.cabeza = nn.Sequential(
             nn.AdaptiveAvgPool2d((4, 4)), nn.Flatten(),     # grilla de 4x4 -> sirve para cualquier ventana
-            nn.Dropout(0.5),
+            nn.Dropout(dropout),
             nn.Linear(64 * 4 * 4, 3),                       # 3 puntajes: baja, lateral, sube
         )
 
@@ -1856,6 +1967,9 @@ md(r"""
 Para que la comparación sea justa, **las dos redes se entrenan con exactamente el mismo código**: misma función de error, mismo optimizador, mismo *early stopping*, misma prueba de ventana.
 """)
 code(r"""
+from functools import partial
+from itertools import product
+
 def salida_red(modelo, X, lote=1024):
     # Puntajes de la red para cada ejemplo (sin entrenar)
     modelo.eval()
@@ -1875,6 +1989,7 @@ def entrenar(crear_modelo, X_tr, y_tr, X_va, y_va, semilla=0, paciencia=6, lr=1e
 
     pesos = torch.tensor(len(y_tr) / (3 * np.bincount(y_tr, minlength=3)), dtype=torch.float32, device=DISPOSITIVO)
     funcion_error = nn.CrossEntropyLoss(weight=pesos)                    # error con pesos por clase
+    lr = getattr(modelo, "tasa_aprendizaje", lr)                          # si la red trae su propia tasa, se usa esa
     optimizador = torch.optim.Adam(modelo.parameters(), lr=lr, weight_decay=1e-4)
     y_tr_t = torch.from_numpy(y_tr.astype(np.int64))
     y_va_t = torch.from_numpy(y_va.astype(np.int64)).to(DISPOSITIVO)
@@ -1955,6 +2070,52 @@ def prueba_de_ventana(nombre, armar, crear_modelo, archivo):
     return elegida, resumen
 
 
+def busqueda_hiperparametros(nombre, X, clase_red, grilla, estandar, archivo):
+    # Prueba cada combinación de la grilla con varias semillas y la mide en VALIDACIÓN.
+    # Regla (hipótesis H11): solo cambiamos la configuración estándar si la mejor combinación la supera
+    # por más de un desvío entre repeticiones; si no, la diferencia es ruido y nos quedamos con la estándar.
+    claves = list(grilla)
+    combinaciones = [dict(zip(claves, valores)) for valores in product(*grilla.values())]
+    filas = []
+    for params in combinaciones:
+        for s in SEMILLAS:
+            _, ba, hist = entrenar(partial(clase_red, **params), X[mascara["train"]], y[mascara["train"]],
+                                   X[mascara["val"]], y[mascara["val"]], semilla=s)
+            filas.append({**params, "repeticion": s + 1, "bal_acc_val": ba, "epocas": len(hist)})
+            print(f"{nombre} | {params} | repetición {s + 1} | balanced acc. validación = {ba:.3f}")
+    exp = pd.DataFrame(filas)
+    exp["combinación"] = exp[claves].apply(lambda f: ", ".join(f"{c} {f[c]:g}" for c in claves), axis=1)
+    resumen = exp.groupby("combinación")["bal_acc_val"].agg(promedio="mean", desvio="std").fillna(0)
+    nombre_est = ", ".join(f"{c} {estandar[c]:g}" for c in claves)
+    mejor = resumen["promedio"].idxmax()
+    mejora = resumen.loc[mejor, "promedio"] - resumen.loc[nombre_est, "promedio"]
+    supera = mejor != nombre_est and mejora > resumen.loc[nombre_est, "desvio"]
+    elegidos = combinaciones[[", ".join(f"{c} {p[c]:g}" for c in claves) for p in combinaciones].index(mejor)] if supera else dict(estandar)
+    nombre_eleg = ", ".join(f"{c} {elegidos[c]:g}" for c in claves)
+
+    guardar_tabla(exp, f"{archivo}_detalle")
+    guardar_tabla(resumen.round(4), f"{archivo}_resumen")
+    anotar(f"{nombre} - hiperparámetros (balanced accuracy en validación):\n" + resumen.round(3).to_string())
+    anotar(f"{nombre} - estándar: {nombre_est} ({resumen.loc[nombre_est, 'promedio']:.3f} ± {resumen.loc[nombre_est, 'desvio']:.3f}) | "
+           f"mejor: {mejor} ({resumen.loc[mejor, 'promedio']:.3f}) | mejora {mejora:+.3f} → "
+           + (f"supera el ruido: se adopta {nombre_eleg}" if supera else "dentro del ruido: se mantiene la estándar"))
+
+    orden = resumen.sort_values("promedio")
+    colores = ["#2a9d55" if c == nombre_eleg else "#264653" if c == nombre_est else "#bbbbbb" for c in orden.index]
+    fig, ax = plt.subplots(figsize=(10, 0.45 * len(orden) + 1.5))
+    ax.barh(orden.index, orden["promedio"], xerr=orden["desvio"], color=colores, capsize=3)
+    ax.axvline(1 / 3, color="gray", linestyle="--", label="azar (0,33)")
+    ax.axvline(resumen.loc[nombre_est, "promedio"] + resumen.loc[nombre_est, "desvio"], color="#264653", linestyle=":",
+               label="estándar + 1 desvío (la vara para cambiar)")
+    ax.set_xlim(min(0.28, orden["promedio"].min() - 0.03), orden["promedio"].max() + orden["desvio"].max() + 0.02)
+    ax.set_xlabel("Balanced accuracy en validación (promedio ± desvío entre repeticiones)")
+    ax.set_title(f"{nombre}: ¿cambiar los hiperparámetros mejora más que el ruido?  (verde = elegida, azul = estándar)")
+    ax.legend(fontsize=8, loc="lower right")
+    guardar_fig(archivo)
+    plt.show()
+    return elegidos, exp[exp["combinación"] == nombre_eleg], resumen
+
+
 def dibujar_matriz(ax, nombre, periodo="test"):
     # Matriz de confusión con cantidad de días y porcentaje por fila
     m = mascara[periodo]
@@ -2018,11 +2179,33 @@ md(r"""
 
 """)
 md(r"""
-## 9.5 La CNN final
-Con la ventana elegida entrenamos **5 redes** y **promediamos sus probabilidades**. Después de entrenar mostramos: el error de validación de cada red época por época (dónde frenó el *early stopping*), su acierto, y la matriz de confusión en validación.
+## 9.5 Experimento: ¿conviene cambiar los hiperparámetros? (hipótesis H11)
+
+La arquitectura (9.3) tiene valores **estándar** justificados por la bibliografía, pero dos de ellos influyen mucho y **conviene medirlos en vez de suponerlos**:
+
+| Hiperparámetro | Valores que probamos | Qué controla |
+|---|---|---|
+| **Tasa de aprendizaje** | 0,0005 · **0,001** (estándar) · 0,002 | el tamaño de cada paso al aprender: muy chica = aprende lento y frena antes de tiempo; muy grande = salta de un lado a otro sin asentarse |
+| **Dropout** | 0,3 · **0,5** (estándar) | cuánto "apagamos" la red mientras entrena: más dropout = más defensa contra memorizar |
+
+Son 6 combinaciones × 5 repeticiones, con la ventana ya elegida en 9.4 y **siempre en validación**.
+
+**Regla para decidir (definida antes de correr):** si la mejor combinación supera a la estándar por **más de un desvío** entre repeticiones, la adoptamos (H11 respaldada). Si no, la diferencia es ruido y **nos quedamos con la estándar** (H11 refutada). Así evitamos "perseguir" una combinación que ganó por suerte en validación, que es una forma sutil de sobreajuste.
 """)
 code(r"""
+GRILLA_CNN = {"lr": [1e-3, 2e-3], "dropout": [0.5]} if MODO_RAPIDO else {"lr": [5e-4, 1e-3, 2e-3], "dropout": [0.3, 0.5]}
+ESTANDAR_CNN = {"lr": 1e-3, "dropout": 0.5}
 X_cnn = armar_imagenes(N_CNN)
+HIPER_CNN, repeticiones_cnn_elegida, resumen_hiper_cnn = busqueda_hiperparametros(
+    "CNN", X_cnn, CNNVelas, GRILLA_CNN, ESTANDAR_CNN, "09_5_hiperparametros_cnn")
+CNN_CLASE = CNNVelas                                 # la clase original (en 10.7 se le agregan los canales del halving)
+CNNVelas = partial(CNNVelas, **HIPER_CNN)            # de acá en adelante, toda CNN usa los hiperparámetros elegidos
+""")
+md(r"""
+## 9.6 La CNN final
+Con la ventana y los hiperparámetros elegidos entrenamos **5 redes** y **promediamos sus probabilidades**. Después de entrenar mostramos: el error de validación de cada red época por época (dónde frenó el *early stopping*), su acierto, y la matriz de confusión en validación.
+""")
+code(r"""
 print(f"Fotos: {X_cnn.shape[0]:,} de {X_cnn.shape[2]}×{X_cnn.shape[3]} píxeles (ventana de {N_CNN} velas)")
 proba, historias = entrenar_varias(CNNVelas, X_cnn[mascara["train"]], y[mascara["train"]],
                                    X_cnn[mascara["val"]], y[mascara["val"]], X_cnn, N_REDES_FINAL)
@@ -2059,7 +2242,7 @@ GEMELA[no_train] = idx_train[cual]
 pred_gemela = np.full(len(datos), ID["lateral"])
 pred_gemela[no_train] = y[GEMELA[no_train]]
 PREDICCIONES["Gemela del pasado"] = pred_gemela
-anotar(f"9.5 Gemela del pasado: balanced accuracy en validación = {bal_acc(pred_gemela, 'val'):.3f}")
+anotar(f"9.6 Gemela del pasado: balanced accuracy en validación = {bal_acc(pred_gemela, 'val'):.3f}")
 """)
 
 # =====================================================================
@@ -2157,10 +2340,13 @@ SECUENCIA  N velas × 6 números
 """)
 code(r"""
 class LSTMVelas(nn.Module):
-    def __init__(self, n_entradas=len(COLUMNAS_SECUENCIA), memoria=32):
+    # memoria, dropout y tasa de aprendizaje tienen valores estándar; en 10.5 se prueban otros (hiperparámetros)
+    # n_entradas = 6 (la vela) u 8 (la vela + 2 números con la fase del halving, sección 10.7)
+    def __init__(self, n_entradas=len(COLUMNAS_SECUENCIA), memoria=32, dropout=0.3, lr=1e-3):
         super().__init__()
-        self.lstm = nn.LSTM(n_entradas, memoria, batch_first=True)
-        self.cabeza = nn.Sequential(nn.Dropout(0.3), nn.Linear(memoria, 3))
+        self.tasa_aprendizaje = lr
+        self.lstm = nn.LSTM(n_entradas, int(memoria), batch_first=True)
+        self.cabeza = nn.Sequential(nn.Dropout(dropout), nn.Linear(int(memoria), 3))
 
     def forward(self, x):
         _, (memoria_final, _) = self.lstm(x)      # memoria después de leer la última vela
@@ -2177,10 +2363,27 @@ code(r"""
 N_LSTM, resumen_ventana_lstm = prueba_de_ventana("LSTM", armar_secuencias, LSTMVelas, "10_prueba_ventana_lstm")
 """)
 md(r"""
-## 10.5 La LSTM final
+## 10.5 Experimento: ¿conviene cambiar los hiperparámetros? (hipótesis H11)
+Misma regla que en 9.5. En la LSTM probamos la **tasa de aprendizaje** y el **tamaño de la memoria**, que es lo que define cuánto puede aprender (el equivalente a la cantidad de filtros de la CNN):
+
+| Hiperparámetro | Valores que probamos | Qué controla |
+|---|---|---|
+| **Tasa de aprendizaje** | 0,0005 · **0,001** (estándar) · 0,002 | el tamaño de cada paso al aprender |
+| **Memoria** | 16 · **32** (estándar) · 64 unidades | cuánto puede recordar la red: más memoria = más capacidad, pero también más riesgo de memorizar el entrenamiento |
 """)
 code(r"""
+GRILLA_LSTM = {"lr": [1e-3, 2e-3], "memoria": [32]} if MODO_RAPIDO else {"lr": [5e-4, 1e-3, 2e-3], "memoria": [16, 32, 64]}
+ESTANDAR_LSTM = {"lr": 1e-3, "memoria": 32}
 X_lstm = armar_secuencias(N_LSTM)
+HIPER_LSTM, repeticiones_lstm_elegida, resumen_hiper_lstm = busqueda_hiperparametros(
+    "LSTM", X_lstm, LSTMVelas, GRILLA_LSTM, ESTANDAR_LSTM, "10_5_hiperparametros_lstm")
+LSTM_CLASE = LSTMVelas                               # la clase original (en 10.7 se le agrega la fase del halving)
+LSTMVelas = partial(LSTMVelas, **HIPER_LSTM)         # de acá en adelante, toda LSTM usa los hiperparámetros elegidos
+""")
+md(r"""
+## 10.6 La LSTM final
+""")
+code(r"""
 print(f"Secuencias: {X_lstm.shape[0]:,} de {N_LSTM} velas × {X_lstm.shape[2]} números")
 proba, historias = entrenar_varias(LSTMVelas, X_lstm[mascara["train"]], y[mascara["train"]],
                                    X_lstm[mascara["val"]], y[mascara["val"]], X_lstm, N_REDES_FINAL)
@@ -2200,6 +2403,82 @@ plt.title("Prueba de ventana: CNN vs LSTM")
 plt.legend()
 guardar_fig("10_prueba_ventana_cnn_vs_lstm")
 plt.show()
+""")
+md(r"""
+## 10.7 Experimento: ¿ayuda que la red sepa en qué fase del halving estamos? (hipótesis H12)
+
+En la caza de patrones (7.3) vimos que **la forma de las velas cambia según el año del ciclo**. Entonces vale la pregunta: si además de las velas la red sabe **en qué momento del ciclo de 4 años está ese día**, ¿anticipa mejor?
+
+**¿Es trampa darle esa información?** No: las fechas de los halvings se conocen **de antemano** (cada 210.000 bloques), así que cualquiera sabe en qué día del ciclo está sin mirar el futuro. Pero sí es información **que no está en las velas**: por eso lo planteamos como un experimento aparte, **con y sin halving**, y no como parte de la red principal.
+
+| Decisión | Qué elegimos | En base a qué |
+|---|---|---|
+| **Cómo medimos la fase** | días desde el último halving ÷ 1.460 (un ciclo ≈ 4 años) → un número de 0 a 1 | es la posición dentro del ciclo, comparable entre ciclos |
+| **Cómo se la damos** | como **seno y coseno** de la fase | así el final de un ciclo (0,99) y el principio del siguiente (0,01) quedan "cerca", como las 23:59 y las 00:01 en un reloj |
+| **En la CNN** | 2 "fotos" extra del mismo tamaño, pintadas enteras con el seno y el coseno de ese día (canales extra) | la red no cambia: solo recibe 3 canales en vez de 1, como una foto en color |
+| **En la LSTM** | 2 números extra en cada vela (8 en vez de 6) | cada vela trae su propia fase |
+| **Todo lo demás** | misma ventana, mismos hiperparámetros, mismas semillas, mismos días | lo único que cambia es la fase: si mejora, es por ella |
+
+**Regla (definida antes de correr):** si la versión con halving supera a la versión sin halving por **más de un desvío** en validación, H12 queda respaldada y esa red **rinde el examen final** como candidata. Si no, va a los descartes (14.7).
+
+⚠️ **Un límite a tener en cuenta:** el entrenamiento (2013-2020) cubre poco más de un ciclo y medio, así que la red ve cada fase **solo una o dos veces**. Es poca experiencia para aprender cómo se comporta cada momento del ciclo.
+""")
+code(r"""
+fase = (d["dias_desde_halving"].fillna(0) / DIAS_CICLO).clip(0, 1).to_numpy()   # se conoce de antemano: no mira el futuro
+FASE_SIN = np.sin(2 * np.pi * fase).astype(np.float32)
+FASE_COS = np.cos(2 * np.pi * fase).astype(np.float32)
+
+# CNN: la foto + 2 canales constantes con la fase de ese día
+fase_dia = np.stack([FASE_SIN[POS], FASE_COS[POS]], axis=1)                         # (días, 2)
+canales_fase = np.broadcast_to(fase_dia[:, :, None, None], (len(POS), 2) + X_cnn.shape[2:])
+X_cnn_halving = np.concatenate([X_cnn.astype(np.float32), canales_fase], axis=1)    # (días, 3, 64, 3N)
+
+# LSTM: cada vela trae 2 números más (la fase de ese día)
+SECUENCIAS_HALVING = np.column_stack([SECUENCIAS, FASE_SIN, FASE_COS])
+X_lstm_halving = np.stack([SECUENCIAS_HALVING[p - N_LSTM + 1:p + 1] for p in POS])  # (días, N, 8)
+
+VERSIONES_HALVING = {
+    "CNN": (X_cnn_halving, partial(CNN_CLASE, **HIPER_CNN, canales=3), repeticiones_cnn_elegida),
+    "LSTM": (X_lstm_halving, partial(LSTM_CLASE, **HIPER_LSTM, n_entradas=len(COLUMNAS_SECUENCIA) + 2), repeticiones_lstm_elegida),
+}
+tr, va = mascara["train"], mascara["val"]
+filas, HALVING_ADOPTADO = [], {}
+for red, (X_h, crear_h, sin_halving) in VERSIONES_HALVING.items():
+    con_halving = []
+    for s in SEMILLAS:
+        _, ba, _ = entrenar(crear_h, X_h[tr], y[tr], X_h[va], y[va], semilla=s)
+        con_halving.append(ba)
+        print(f"{red} + halving | repetición {s + 1} | balanced acc. validación = {ba:.3f}")
+    base_media, base_desvio = sin_halving["bal_acc_val"].mean(), sin_halving["bal_acc_val"].std(ddof=1) if len(sin_halving) > 1 else 0.0
+    media = np.mean(con_halving)
+    HALVING_ADOPTADO[red] = bool(media - base_media > base_desvio)
+    filas.append({"red": red, "sin halving (promedio)": base_media, "sin halving (desvío)": base_desvio,
+                  "con halving (promedio)": media, "con halving (desvío)": np.std(con_halving, ddof=1) if len(con_halving) > 1 else 0.0,
+                  "diferencia": media - base_media, "¿supera el ruido?": "sí" if HALVING_ADOPTADO[red] else "no"})
+tabla_halving = pd.DataFrame(filas).set_index("red")
+guardar_tabla(tabla_halving.round(4), "10_7_con_y_sin_halving")
+anotar("10.7 ¿Ayuda saber la fase del halving? (balanced accuracy en validación):\n" + tabla_halving.round(3).to_string())
+
+fig, ax = plt.subplots(figsize=(8, 4.5))
+x = np.arange(len(tabla_halving))
+ax.bar(x - 0.2, tabla_halving["sin halving (promedio)"], 0.4, yerr=tabla_halving["sin halving (desvío)"], capsize=4, color="#bbbbbb", label="solo velas")
+ax.bar(x + 0.2, tabla_halving["con halving (promedio)"], 0.4, yerr=tabla_halving["con halving (desvío)"], capsize=4, color="#f7931a", label="velas + fase del halving")
+ax.axhline(1 / 3, color="gray", linestyle="--", label="azar")
+ax.set_xticks(x)
+ax.set_xticklabels(tabla_halving.index)
+ax.set_ylim(0.25, max(0.42, tabla_halving[["sin halving (promedio)", "con halving (promedio)"]].values.max() + 0.04))
+ax.set_ylabel("Balanced accuracy en validación")
+ax.set_title("¿Saber en qué fase del ciclo estamos mejora a las redes?")
+ax.legend(fontsize=8)
+guardar_fig("10_7_con_y_sin_halving")
+plt.show()
+
+# Las versiones con halving se entrenan igual que las finales. Si superaron el ruido rinden el examen; si no, van a descartes (14.7)
+for red, (X_h, crear_h, _) in VERSIONES_HALVING.items():
+    print(f"\n{red} + halving ({'candidata al examen' if HALVING_ADOPTADO[red] else 'descartada'}):")
+    proba, historias = entrenar_varias(crear_h, X_h[tr], y[tr], X_h[va], y[va], X_h,
+                                       N_REDES_FINAL if HALVING_ADOPTADO[red] else N_REDES_MEJORAS)
+    registrar_red(f"{red} + halving", proba, historias, f"10_7_entrenamiento_{red.lower()}_halving")
 """)
 
 md(r"""
@@ -2247,8 +2526,10 @@ code(r"""
 CONTEXTO_PRE = 400                                   # velas de contexto (Kronos-small acepta hasta 512)
 FECHA_LIMPIA = pd.Timestamp("2025-11-01", tz="UTC")  # después de esta fecha, ningún pre-entrenado vio los datos
 DIAS_PRE = np.flatnonzero(mascara["test"])           # días del test
+DIAS_PRE_VAL = np.flatnonzero(mascara["val"])[::2]   # validación, día por medio: solo para elegir el ensamble (11.5)
 if MODO_RAPIDO:
-    DIAS_PRE = DIAS_PRE[::25]
+    DIAS_PRE, DIAS_PRE_VAL = DIAS_PRE[::25], DIAS_PRE_VAL[::25]
+DIAS_PRE_TODOS = np.concatenate([DIAS_PRE_VAL, DIAS_PRE])
 PRECIO_PREDICHO = {}
 
 def a_clase(precio_predicho, dias):
@@ -2262,14 +2543,16 @@ def registrar_preentrenado(nombre, precio_predicho, dias):
     pred[dias] = a_clase(precio_predicho, dias)
     PREDICCIONES[nombre] = pred
     PRECIO_PREDICHO[nombre] = pd.Series(precio_predicho, index=datos.index[dias])
-    anotar(f"11. {nombre}: balanced accuracy en el test = {balanced_accuracy_score(y[dias], pred[dias]):.3f} ({len(dias)} días)")
+    anotar(f"11. {nombre}: balanced accuracy en validación = {balanced_accuracy_score(y[DIAS_PRE_VAL], pred[DIAS_PRE_VAL]):.3f} "
+           f"({len(DIAS_PRE_VAL)} días; ojo: puede haberla visto al entrenarse) | en el test = "
+           f"{balanced_accuracy_score(y[DIAS_PRE], pred[DIAS_PRE]):.3f} ({len(DIAS_PRE)} días)")
 
-anotar(f"11. Pre-entrenados: {len(DIAS_PRE)} días del test, contexto de {CONTEXTO_PRE} velas; "
+anotar(f"11. Pre-entrenados: {len(DIAS_PRE)} días del test y {len(DIAS_PRE_VAL)} de validación, contexto de {CONTEXTO_PRE} velas; "
        f"examen limpio desde {FECHA_LIMPIA:%d-%m-%Y} ({(datos.index[DIAS_PRE] >= FECHA_LIMPIA).sum()} días)")
 """)
 md(r"""
 ## 11.2 Kronos: el modelo fundacional de velas
-Se descarga el código oficial (GitHub) y el modelo **Kronos-small** (HuggingFace). Para cada día del test le damos las **400 velas anteriores** y le pedimos las **7 velas siguientes**. Kronos genera el futuro con algo de azar (como un pronóstico del tiempo que simula varios escenarios), así que pedimos **5 escenarios y los promediamos**. Si algo falla (descarga, versión), el notebook sigue sin Kronos.
+Se descarga el código oficial (GitHub) y el modelo **Kronos-small** (HuggingFace). Para cada día del test (y, día por medio, de la validación, que se usa solo para elegir el ensamble de 11.5) le damos las **400 velas anteriores** y le pedimos las **7 velas siguientes**. Kronos genera el futuro con algo de azar (como un pronóstico del tiempo que simula varios escenarios), así que pedimos **5 escenarios y los promediamos**. Si algo falla (descarga, versión), el notebook sigue sin Kronos.
 """)
 code(r"""
 !git clone -q https://github.com/shiyu-coder/Kronos.git 2>/dev/null || echo "Kronos ya estaba descargado"
@@ -2299,8 +2582,8 @@ try:
 
     torch.manual_seed(0)
     precio_kronos, LOTE = [], 32
-    for a in range(0, len(DIAS_PRE), LOTE):
-        entradas = [entrada_kronos(i) for i in DIAS_PRE[a:a + LOTE]]
+    for a in range(0, len(DIAS_PRE_TODOS), LOTE):
+        entradas = [entrada_kronos(i) for i in DIAS_PRE_TODOS[a:a + LOTE]]
         if hasattr(predictor_kronos, "predict_batch"):
             salidas = predictor_kronos.predict_batch(
                 df_list=[e[0] for e in entradas], x_timestamp_list=[e[1] for e in entradas],
@@ -2309,8 +2592,8 @@ try:
             salidas = [predictor_kronos.predict(df=e[0], x_timestamp=e[1], y_timestamp=e[2], pred_len=HORIZONTE,
                                                 T=1.0, top_p=0.9, sample_count=5) for e in entradas]
         precio_kronos += [s["close"].iloc[-1] for s in salidas]
-        print(f"Kronos: {min(a + LOTE, len(DIAS_PRE))}/{len(DIAS_PRE)} días")
-    registrar_preentrenado("Kronos (pre-entrenado)", np.array(precio_kronos, dtype=float), DIAS_PRE)
+        print(f"Kronos: {min(a + LOTE, len(DIAS_PRE_TODOS))}/{len(DIAS_PRE_TODOS)} días")
+    registrar_preentrenado("Kronos (pre-entrenado)", np.array(precio_kronos, dtype=float), DIAS_PRE_TODOS)
 except Exception as e:
     print("⚠️ Kronos no pudo correr, se sigue sin él:", repr(e))
 """)
@@ -2326,7 +2609,7 @@ try:
     from chronos import Chronos2Pipeline
     pipeline_chronos = Chronos2Pipeline.from_pretrained("amazon/chronos-2", device_map=DISPOSITIVO)
     tramos = []
-    for i in DIAS_PRE:
+    for i in DIAS_PRE_TODOS:
         p = POS[i]
         tramo = d["close"].iloc[p - CONTEXTO_PRE + 1:p + 1]
         tramos.append(pd.DataFrame({"id": i, "timestamp": tramo.index.tz_convert(None), "target": tramo.to_numpy()}))
@@ -2335,7 +2618,7 @@ try:
                                                id_column="id", timestamp_column="timestamp", target="target")
     columna = "predictions" if "predictions" in pred_chronos.columns else "0.5"
     ultimo = pred_chronos.sort_values(["id", "timestamp"]).groupby("id").tail(1).set_index("id")
-    registrar_preentrenado("Chronos-2 (pre-entrenado)", ultimo.loc[DIAS_PRE, columna].to_numpy(dtype=float), DIAS_PRE)
+    registrar_preentrenado("Chronos-2 (pre-entrenado)", ultimo.loc[DIAS_PRE_TODOS, columna].to_numpy(dtype=float), DIAS_PRE_TODOS)
 except Exception as e:
     print("⚠️ Chronos-2 no pudo correr, se sigue sin él:", repr(e))
 """)
@@ -2397,7 +2680,8 @@ if PREENTRENADOS:
     real_7d = d["close"].shift(-HORIZONTE).to_numpy()[POS[DIAS_PRE]]
     ax.plot(fechas_pre, real_7d, color="black", linewidth=1.5, label="precio real 7 días después")
     for pre, color in zip(list(PRECIO_PREDICHO), ["#e76f51", "#9b5de5"]):
-        ax.plot(PRECIO_PREDICHO[pre].index, PRECIO_PREDICHO[pre].to_numpy(), color=color, linewidth=1, alpha=0.8,
+        en_test_pre = PRECIO_PREDICHO[pre][PRECIO_PREDICHO[pre].index >= CORTE_TEST]
+        ax.plot(en_test_pre.index, en_test_pre.to_numpy(), color=color, linewidth=1, alpha=0.8,
                 label=f"lo que predijo {pre.split(' ')[0]}")
     ax.axvline(FECHA_LIMPIA, color="gray", linestyle="--")
     ax.text(FECHA_LIMPIA, 0.97, "  examen limpio →", transform=ax.get_xaxis_transform(), va="top")
@@ -2413,6 +2697,69 @@ md(r"""
 - **Si los pre-entrenados predicen casi una copia del precio de hoy** (la línea de color sigue a la negra con una semana de atraso): es lo que hace un buen modelo cuando **no hay patrón que explotar**. La mejor apuesta para el precio de mañana es el de hoy: es lo que dice la hipótesis de mercado eficiente (H0).
 - **Si les va mejor en el test completo que en el examen limpio:** señal de que **ya habían visto** parte del ciclo actual al entrenarse.
 - **Si nuestra red acierta más cuando coincide con el pre-entrenado:** combinarlos puede servir (por ejemplo, operar solo cuando coinciden). Si no cambia, no aporta.
+""")
+md(r"""
+## 11.5 Un ensamble: ¿dos modelos juntos ven más que cada uno por separado? (hipótesis H14)
+
+**La idea:** cada modelo se equivoca a su manera. Si dos modelos que miran cosas distintas (por ejemplo, una simulación y una red) **dicen lo mismo**, es más probable que tengan razón. Cuando no coinciden, lo prudente es decir **"lateral"**, que en la práctica significa **"no sé, no opero"**.
+
+**La regla del ensamble (sin nada que ajustar):** si los dos modelos coinciden, el ensamble dice esa clase; si no coinciden, dice "lateral".
+
+**¿Qué par usamos? Se elige en validación, no en el test.** Probamos **todos los pares** entre los modelos candidatos y nos quedamos con el que tiene mejor *balanced accuracy* en **validación**. Ese par, y solo ese, rinde el examen final.
+
+⚠️ **Dos cuidados que hay que declarar:**
+1. **La idea de combinar surgió después de ver los resultados de corridas anteriores**, donde Kronos y Monte Carlo fueron los mejores en el test. Si eligiéramos ese par "a mano", estaríamos usando el test para decidir. Por eso la elección es **automática y en validación**, entre todos los pares posibles, aunque gane otro.
+2. **Kronos y Chronos-2 pueden haber visto la validación (2020-2024) al entrenarse**, así que en validación pueden parecer mejores de lo que son. Si el ensamble elegido incluye a uno de ellos, hay que mirar también su resultado en el **examen limpio**.
+""")
+code(r"""
+from itertools import combinations
+
+CORTO = {"Monte Carlo (historia del último año)": "MC historia", "Kronos (pre-entrenado)": "Kronos",
+         "Chronos-2 (pre-entrenado)": "Chronos-2", "Regresión logística": "Logística"}
+COMPONENTES = [n for n in ["Monte Carlo (historia del último año)", "Kronos (pre-entrenado)", "Chronos-2 (pre-entrenado)",
+                           "CNN", "LSTM", "Regresión logística", "Inercia"] if n in PREDICCIONES]
+# Días de validación donde todos los componentes tienen predicción (los pre-entrenados corrieron día por medio)
+HAY_PRE = any("pre-entrenado" in n for n in COMPONENTES)
+dias_val_ens = DIAS_PRE_VAL if HAY_PRE else np.flatnonzero(mascara["val"])
+
+def combinar(a, b):
+    # Si coinciden, esa clase; si no, "lateral" (= no sé, no opero)
+    pa, pb = PREDICCIONES[a], PREDICCIONES[b]
+    return np.where(pa == pb, pa, ID["lateral"])
+
+def ba_val_ens(pred):
+    return balanced_accuracy_score(y[dias_val_ens], pred[dias_val_ens])
+
+filas = []
+for a, b in combinations(COMPONENTES, 2):
+    ba_e, ba_a, ba_b = ba_val_ens(combinar(a, b)), ba_val_ens(PREDICCIONES[a]), ba_val_ens(PREDICCIONES[b])
+    filas.append({"ensamble": f"{CORTO.get(a, a)} + {CORTO.get(b, b)}", "a": a, "b": b,
+                  "% días que coinciden": np.mean(PREDICCIONES[a][dias_val_ens] == PREDICCIONES[b][dias_val_ens]),
+                  "validación ensamble": ba_e, f"validación a": ba_a, "validación b": ba_b,
+                  "¿supera a los dos?": "sí" if ba_e > max(ba_a, ba_b) else "no"})
+tabla_ensambles = pd.DataFrame(filas).sort_values("validación ensamble", ascending=False).set_index("ensamble")
+elegido = tabla_ensambles.iloc[0]
+NOMBRE_ENSAMBLE = f"Ensamble {tabla_ensambles.index[0]}"
+PREDICCIONES[NOMBRE_ENSAMBLE] = combinar(elegido["a"], elegido["b"])
+ENSAMBLE_SUPERA_EN_VAL = elegido["¿supera a los dos?"] == "sí"
+
+guardar_tabla(tabla_ensambles.drop(columns=["a", "b"]).round(4), "11_5_ensambles_validacion")
+anotar(f"11.5 Ensambles en validación ({len(dias_val_ens)} días; top 5):\n"
+       + tabla_ensambles.drop(columns=["a", "b"]).head().round(3).to_string())
+anotar(f"11.5 Ensamble elegido en validación: {NOMBRE_ENSAMBLE} ({elegido['validación ensamble']:.3f}; "
+       f"{'supera' if ENSAMBLE_SUPERA_EN_VAL else 'NO supera'} a sus dos componentes: {elegido['validación a']:.3f} y {elegido['validación b']:.3f})")
+
+top = tabla_ensambles.head(10).iloc[::-1]
+fig, ax = plt.subplots(figsize=(10, 0.45 * len(top) + 1.5))
+ax.barh(top.index, top["validación ensamble"], color=["#e9c46a" if i == len(top) - 1 else "#bbbbbb" for i in range(len(top))])
+ax.scatter(top[["validación a", "validación b"]].max(1), np.arange(len(top)), color="#264653", zorder=3, label="el mejor de sus dos componentes")
+ax.axvline(1 / 3, color="gray", linestyle="--", label="azar")
+ax.set_xlim(0.28, max(0.42, top[["validación ensamble", "validación a", "validación b"]].values.max() + 0.02))
+ax.set_xlabel("Balanced accuracy en validación")
+ax.set_title("Los 10 mejores pares en validación (amarillo = el elegido para el examen)")
+ax.legend(fontsize=8, loc="lower right")
+guardar_fig("11_5_ensambles_validacion")
+plt.show()
 """)
 
 # =====================================================================
@@ -2493,23 +2840,29 @@ plt.show()
 md(r"""
 ## 12.2 Resultados de todos los modelos
 
-Al examen final entran los **candidatos**: los baselines, las dos simulaciones de Monte Carlo, la CNN, la LSTM y los pre-entrenados Kronos y Chronos-2. (Lo que se probó y se descartó en el camino se evalúa aparte, en la sección 14, para que no "ensucie" la comparación.)
+Al examen final entran los **candidatos**: los baselines, las dos simulaciones de Monte Carlo, la regresión logística, la CNN, la LSTM, las versiones con fase del halving **solo si superaron el ruido en validación** (10.7), los pre-entrenados Kronos y Chronos-2, y el ensamble elegido en validación (11.5). (Lo que se probó y se descartó en el camino se evalúa aparte, en la sección 14, para que no "ensucie" la comparación.)
 
 Para cada modelo mostramos:
+- **Accuracy y su diferencia con la clase mayoritaria** (en puntos): la vara práctica de las hipótesis predictivas. La clase mayoritaria es la más frecuente del **entrenamiento** ("sube"); usar la más frecuente del test sería mirar el examen.
 - **Balanced accuracy** y su **intervalo de confianza del 95%**: remuestreamos el test en **bloques de 30 días** seguidos, porque los días vecinos se parecen (las semanas se solapan) y remuestrear días sueltos daría un intervalo demasiado angosto.
 - **p-valor por desplazamiento:** "deslizamos" las respuestas correctas en el tiempo 1.000 veces (sin mezclarlas, así se conserva la forma en que se encadenan) y vemos cuántas veces un resultado al azar es igual o mejor. *En una versión anterior mezclábamos las respuestas al azar: eso rompe el encadenamiento de las semanas y daba p-valores demasiado optimistas.*
-- **p-valor corregido (Holm):** con 11 modelos, alguno puede dar p < 0,05 por pura suerte. Holm sube la vara según cuántos modelos se evalúan. **Un modelo es "significativo" solo si su p corregido es menor a 0,05** (★ en el gráfico).
+- **p-valor corregido (Holm):** con más de 10 modelos, alguno puede dar p < 0,05 por pura suerte. Holm sube la vara según cuántos modelos se evalúan. **Un modelo es "significativo" solo si su p corregido es menor a 0,05** (★ en el gráfico).
 """)
 code(r"""
 from matplotlib.patches import Patch
 
 CANDIDATOS = [n for n in ["Azar", "Siempre sube", "Martillo", "Inercia", "Gemela del pasado",
-                          "Monte Carlo (paseo aleatorio)", "Monte Carlo (historia del último año)",
-                          "CNN", "LSTM", "Kronos (pre-entrenado)", "Chronos-2 (pre-entrenado)"] if n in PREDICCIONES]
+                          "Monte Carlo (paseo aleatorio)", "Monte Carlo (historia del último año)", "Regresión logística",
+                          "CNN", "LSTM"]
+              + [f"{r} + halving" for r in ["CNN", "LSTM"] if HALVING_ADOPTADO.get(r)]
+              + ["Kronos (pre-entrenado)", "Chronos-2 (pre-entrenado)", NOMBRE_ENSAMBLE] if n in PREDICCIONES]
 TIPO = {
     "Azar": "Baseline", "Siempre sube": "Baseline", "Martillo": "Baseline", "Inercia": "Baseline", "Gemela del pasado": "Baseline",
     "Monte Carlo (paseo aleatorio)": "Simulación", "Monte Carlo (historia del último año)": "Simulación",
+    "Regresión logística": "ML simple",
     "CNN": "Red propia", "LSTM": "Red propia",
+    "CNN + halving": "Red propia" if HALVING_ADOPTADO.get("CNN") else "Descartado",
+    "LSTM + halving": "Red propia" if HALVING_ADOPTADO.get("LSTM") else "Descartado",
     "Kronos (pre-entrenado)": "Pre-entrenado", "Chronos-2 (pre-entrenado)": "Pre-entrenado",
     "CNN + acciones": "Descartado", "LSTM + acciones": "Descartado", "CNN + criptos": "Descartado", "LSTM + criptos": "Descartado",
     "CNN reentrenada": "Descartado", "LSTM reentrenada": "Descartado", "CNN-LSTM híbrida": "Descartado",
@@ -2517,11 +2870,14 @@ TIPO = {
 }
 
 def tipo_de(nombre):
+    if nombre.startswith("Ensamble"):
+        return "Ensamble"
     if nombre not in TIPO:
         raise KeyError(f"El modelo '{nombre}' no tiene tipo asignado: agregarlo al diccionario TIPO")
     return TIPO[nombre]
 
-COLOR_TIPO = {"Baseline": "#bbbbbb", "Simulación": "#f4a261", "Red propia": "#264653", "Pre-entrenado": "#9b5de5", "Descartado": "#2a9d55"}
+COLOR_TIPO = {"Baseline": "#bbbbbb", "Simulación": "#f4a261", "ML simple": "#8ab17d", "Red propia": "#264653",
+              "Pre-entrenado": "#9b5de5", "Ensamble": "#e9c46a", "Descartado": "#2a9d55"}
 
 def tipos_de_resultado(pred):
     pt = pred[mt]
@@ -2542,7 +2898,13 @@ def evaluar_en_test(nombres):
     tabla = pd.DataFrame(filas).set_index("modelo")
     tabla["p_corregido (Holm)"] = holm(tabla["p_valor"])
     tabla["significativo"] = np.where(tabla["p_corregido (Holm)"] < 0.05, "sí", "no")
+    tabla["vs clase mayoritaria (puntos)"] = 100 * (tabla["accuracy"] - ACC_MAYORITARIA)
     return tabla
+
+CLASE_MAYORITARIA = CLASES[np.bincount(y[mascara["train"]], minlength=3).argmax()]   # la más frecuente del ENTRENAMIENTO
+ACC_MAYORITARIA = np.mean(yt == ID[CLASE_MAYORITARIA])
+anotar(f"12.2 Clase mayoritaria del entrenamiento: '{CLASE_MAYORITARIA}' → en el test acierta {ACC_MAYORITARIA:.1%} "
+       f"(la vara práctica: superarla por 2 puntos o más)")
 
 tabla_test = evaluar_en_test(CANDIDATOS)
 guardar_tabla(tabla_test.round(4), "12_2_resultados_test")
@@ -2573,7 +2935,7 @@ display(tabla_test.round(3))
 """)
 md(r"""
 ### 12.2b ¿Qué tan bien calibradas están las probabilidades?
-La balanced accuracy mira solo la clase elegida. Pero Monte Carlo, la CNN y la LSTM dan **probabilidades**, y la industria evalúa eso: **¿cuando un modelo dice "40% de que suba", sube el 40% de las veces?** Usamos el **puntaje de Brier** (el error cuadrático de las probabilidades: más bajo = mejor) y lo comparamos con dos referencias que no miran las velas: decir **⅓ para cada clase** siempre, y decir siempre **las frecuencias del entrenamiento**.
+La balanced accuracy mira solo la clase elegida. Pero Monte Carlo, la regresión logística, la CNN y la LSTM dan **probabilidades**, y la industria evalúa eso: **¿cuando un modelo dice "40% de que suba", sube el 40% de las veces?** Usamos el **puntaje de Brier** (el error cuadrático de las probabilidades: más bajo = mejor) y lo comparamos con dos referencias que no miran las velas: decir **⅓ para cada clase** siempre, y decir siempre **las frecuencias del entrenamiento**.
 """)
 code(r"""
 def brier(proba, y_real):
@@ -2584,6 +2946,7 @@ frecuencias_train = np.bincount(y[mascara["train"]], minlength=3) / mascara["tra
 probabilidades = {"⅓ para cada clase (no sabe nada)": np.full((mt.sum(), 3), 1 / 3),
                   "frecuencias del entrenamiento": np.tile(frecuencias_train, (mt.sum(), 1))}
 probabilidades |= {n: PROBAS_MC[n][mt] for n in PROBAS_MC}
+probabilidades["Regresión logística"] = PROBAS_LOG[mt]
 probabilidades |= {n: PROBAS[n][mt] for n in PRINCIPALES if n in PROBAS}
 calibracion = pd.DataFrame({"Brier (más bajo = mejor)": {n: brier(p, yt) for n, p in probabilidades.items()},
                             "probabilidad media de 'sube'": {n: p[:, ID["sube"]].mean() for n, p in probabilidades.items()}})
@@ -2845,7 +3208,7 @@ plt.show()
 """)
 md(r"""
 ## 13.3 Fotos nuevas: ¿se equivocan más con lo que nunca vieron?
-Usamos la distancia a la **gemela del pasado** (9.5): pocos píxeles distintos = la red **ya vio algo casi igual**; muchos = una foto **nueva**, distinta de todo el entrenamiento. Medimos el acierto de cada red según qué tan nueva es la foto de ese día, y mostramos la foto más conocida y la más nueva del test, al lado de su gemela.
+Usamos la distancia a la **gemela del pasado** (9.6): pocos píxeles distintos = la red **ya vio algo casi igual**; muchos = una foto **nueva**, distinta de todo el entrenamiento. Medimos el acierto de cada red según qué tan nueva es la foto de ese día, y mostramos la foto más conocida y la más nueva del test, al lado de su gemela.
 """)
 code(r"""
 novedad_t = NOVEDAD[mt]
@@ -3416,7 +3779,7 @@ DESCARTES = [
     ("LSTM reentrenada", "LSTM", "el mercado cambia: reentrenar cada 3 meses"),
     ("CNN-LSTM híbrida", "LSTM", "combinar convolución y recurrente (Livieris et al., 2021)"),
     ("ResNet-18 (pre-entrenado en ImageNet)", "CNN", "una red de imágenes gigante ya entrenada (transfer learning)"),
-]
+] + [(f"{r} + halving", r, "saber en qué fase del ciclo de halving estamos (10.7)") for r in ["CNN", "LSTM"] if not HALVING_ADOPTADO.get(r)]
 filas = []
 for nombre, base, idea in DESCARTES:
     if nombre == "CNN, velas semanales":
@@ -3525,7 +3888,7 @@ respuestas = [
      f"las 5 gemelas siguieron caminos {'parecidos' if (np.sign(shazam['7 días después']) == np.sign(shazam['7 días después'].median())).mean() >= 0.8 else 'distintos'} "
      f"a 7 días (de {shazam['7 días después'].min():+.0%} a {shazam['7 días después'].max():+.0%})"),
     ("8. ¿Reglas simples y Monte Carlo?",
-     ", ".join(f"{n} {ba(n):.3f}" for n in ["Martillo", "Inercia", "Gemela del pasado"] + mc if n in tabla_test.index)),
+     ", ".join(f"{n} {ba(n):.3f}" for n in ["Martillo", "Inercia", "Gemela del pasado", "Regresión logística"] + mc if n in tabla_test.index)),
     ("9. ¿Foto (CNN) o secuencia (LSTM)?", cambio("CNN", "LSTM")),
     ("10. ¿Un pre-entrenado ve más?",
      (", ".join(f"{n} {ba(n):.3f} (p corregido {tabla_test.loc[n, 'p_corregido (Holm)']:.2f})" for n in pre) if pre else "ninguno pudo correr")),
@@ -3565,6 +3928,154 @@ anotar("- Respuesta a la pregunta central" + PROVISORIO + ": las velas de Bitcoi
           "por comparaciones múltiples: el movimiento semanal del ciclo actual NO estaba anunciado en las velas (apoya H0, "
           "en línea con Fama 1970, Marshall et al. 2006 y Urquhart 2016)."))
 """)
+md(r"""
+## 15.1 El veredicto de cada hipótesis
+
+Aplicamos a cada hipótesis **el criterio que escribimos en la sección 1, antes de correr**. Los veredictos posibles son:
+- **RESPALDADA:** cumple el criterio.
+- **INDICIO:** solo para las hipótesis predictivas. Cumple una de las dos condiciones (mejora práctica de 2 puntos **o** significancia con Holm), pero no las dos.
+- **REFUTADA:** no cumple el criterio. **No es un fracaso**: el experimento estaba bien diseñado y la respuesta es "no".
+""")
+code(r"""
+def veredicto_predictivo(n):
+    # Criterio de la sección 1: accuracy ≥ clase mayoritaria + 2 puntos Y p Holm < 0,05 (en el test)
+    if n not in tabla_test.index:
+        return "NO CORRIÓ", f"{n}: no pudo correr"
+    f = tabla_test.loc[n]
+    practica, estadistica = f["vs clase mayoritaria (puntos)"] >= 2, f["p_corregido (Holm)"] < 0.05
+    v = "RESPALDADA" if practica and estadistica else "INDICIO" if practica or estadistica else "REFUTADA"
+    return v, (f"{CORTO.get(n, n)}: accuracy {f['accuracy']:.1%} ({f['vs clase mayoritaria (puntos)']:+.1f} pts vs clase mayoritaria), "
+               f"p Holm {f['p_corregido (Holm)']:.2f}")
+
+def mejor_veredicto(nombres):
+    # Para hipótesis que abarcan varios modelos: alcanza con que uno cumpla
+    resultados = [veredicto_predictivo(n) for n in nombres]
+    for v in ["RESPALDADA", "INDICIO", "REFUTADA", "NO CORRIÓ"]:
+        if any(r[0] == v for r in resultados):
+            return v, " | ".join(r[1] for r in resultados)
+
+def patrones_vigentes(tipo):
+    filas_t = resumen_patrones[resumen_patrones["tipo"] == tipo]
+    vigentes_t = filas_t.index[filas_t["veredicto"] == "real y sigue vigente"].tolist()
+    apagados_t = filas_t.index[filas_t["veredicto"].str.startswith("real en el pasado")].tolist()
+    dato = (f"vigentes: {', '.join(vigentes_t) if vigentes_t else 'ninguno'}; "
+            f"reales en el pasado pero apagados: {', '.join(apagados_t) if apagados_t else 'ninguno'}")
+    return ("RESPALDADA" if vigentes_t else "REFUTADA"), dato
+
+def h2():
+    fila = tabla_planilla.iloc[0]
+    dif = fila["P(fut3 > 3% | sharpe > 0,9)"] - fila["P(fut3 > 3%)"]
+    p_ = fila["p (sharpe > 0,9 vs sin condición)"]
+    return ("RESPALDADA" if dif > 0 and p_ < 0.05 else "REFUTADA"), f"{fila['P(fut3 > 3% | sharpe > 0,9)']:.1%} vs {fila['P(fut3 > 3%)']:.1%} sin condición ({100 * dif:+.1f} pts), p = {p_:.3f}"
+
+def h9():
+    cnn_v, lstm_v = repeticiones_cnn_elegida["bal_acc_val"], repeticiones_lstm_elegida["bal_acc_val"]
+    dif_val = cnn_v.mean() - lstm_v.mean()
+    ruido = max(cnn_v.std(ddof=1), lstm_v.std(ddof=1)) if len(cnn_v) > 1 else 0.0
+    dif_test = tabla_test.loc["CNN", "balanced_acc"] - tabla_test.loc["LSTM", "balanced_acc"]
+    ok = abs(dif_val) > ruido and np.sign(dif_val) == np.sign(dif_test)
+    return ("RESPALDADA" if ok else "REFUTADA"), (f"validación CNN {cnn_v.mean():.3f} vs LSTM {lstm_v.mean():.3f} (dif {dif_val:+.3f}, ruido ±{ruido:.3f}); "
+                                                  f"test dif {dif_test:+.3f}")
+
+def h10():
+    minima = min(VENTANAS)
+    return ("RESPALDADA" if max(N_CNN, N_LSTM) > minima else "REFUTADA"), f"ventana elegida: CNN {N_CNN}, LSTM {N_LSTM} (mínima probada: {minima})"
+
+def h11():
+    cambio_cnn, cambio_lstm = HIPER_CNN != ESTANDAR_CNN, HIPER_LSTM != ESTANDAR_LSTM
+    return ("RESPALDADA" if cambio_cnn or cambio_lstm else "REFUTADA"), (f"CNN: {'se adoptó ' + str(HIPER_CNN) if cambio_cnn else 'se mantuvo la estándar'}; "
+                                                                        f"LSTM: {'se adoptó ' + str(HIPER_LSTM) if cambio_lstm else 'se mantuvo la estándar'}")
+
+def h12():
+    dato = "; ".join(f"{r}: {f['sin halving (promedio)']:.3f} → {f['con halving (promedio)']:.3f} ({f['diferencia']:+.3f}, ruido ±{f['sin halving (desvío)']:.3f})"
+                     for r, f in tabla_halving.iterrows())
+    return ("RESPALDADA" if any(HALVING_ADOPTADO.values()) else "REFUTADA"), dato
+
+def h13():
+    v, dato = mejor_veredicto([n for n in ["Kronos (pre-entrenado)", "Chronos-2 (pre-entrenado)"] if n in tabla_test.index])
+    if "vs_pre" in globals():
+        dato += " | examen limpio: " + ", ".join(f"{CORTO.get(n, n)} {vs_pre.loc[n, 'examen limpio (desde nov-2025)']:.3f}"
+                                                 for n in vs_pre.index if "pre-entrenado" in n)
+    return v, dato
+
+def h14():
+    v_test, dato = veredicto_predictivo(NOMBRE_ENSAMBLE)
+    if ENSAMBLE_SUPERA_EN_VAL and v_test == "RESPALDADA":
+        v = "RESPALDADA"
+    elif ENSAMBLE_SUPERA_EN_VAL or v_test in ("RESPALDADA", "INDICIO"):
+        v = "INDICIO"
+    else:
+        v = "REFUTADA"
+    return v, f"{'supera' if ENSAMBLE_SUPERA_EN_VAL else 'no supera'} a sus componentes en validación | test: {dato}"
+
+def h15():
+    mas_datos = tabla_descartes[tabla_descartes.index.str.contains(r"\+ (?:acciones|criptos)")]
+    mejoran = mas_datos.index[mas_datos["validación"] > mas_datos["validación del base"] + 0.01].tolist()
+    return ("RESPALDADA" if mejoran else "REFUTADA"), ", ".join(f"{n}: {f['validación']:.3f} vs base {f['validación del base']:.3f}" for n, f in mas_datos.iterrows())
+
+HIPOTESIS = [
+    ("H1", "Patrones de los libros", lambda: patrones_vigentes("clásico")),
+    ("H2", "Planilla del profe", h2),
+    ("H3", "Fase del halving (descriptiva)", lambda: (("RESPALDADA" if p_chi2 < 0.05 else "REFUTADA"), f"χ² p = {p_chi2:.4f}")),
+    ("H4", "Familias de la máquina", lambda: patrones_vigentes("familia")),
+    ("H5", "Reglas simples y Monte Carlo", lambda: mejor_veredicto(["Inercia", "Monte Carlo (historia del último año)"])),
+    ("H6", "Regresión logística", lambda: veredicto_predictivo("Regresión logística")),
+    ("H7", "CNN", lambda: veredicto_predictivo("CNN")),
+    ("H8", "LSTM", lambda: veredicto_predictivo("LSTM")),
+    ("H9", "Foto vs secuencia", h9),
+    ("H10", "Ventana", h10),
+    ("H11", "Hiperparámetros", h11),
+    ("H12", "Fase del halving como variable", h12),
+    ("H13", "Pre-entrenados", h13),
+    ("H14", "Ensamble", h14),
+    ("H15", "Más datos", h15),
+]
+filas = []
+for codigo, experimento, calcular in HIPOTESIS:
+    try:
+        v, dato = calcular()
+    except Exception as e:                       # si un experimento no corrió, la tabla igual se arma
+        v, dato = "NO SE PUDO CALCULAR", repr(e)
+    filas.append({"hipótesis": codigo, "experimento": experimento, "veredicto": v, "evidencia (números de esta corrida)": dato})
+tabla_veredictos = pd.DataFrame(filas).set_index("hipótesis")
+guardar_tabla(tabla_veredictos, "15_1_veredicto_hipotesis")
+anotar("15.1 VEREDICTO DE CADA HIPÓTESIS" + PROVISORIO + ":\n"
+       + "\n".join(f"{h}. {f['experimento']}: {f['veredicto']}  →  {f['evidencia (números de esta corrida)']}" for h, f in tabla_veredictos.iterrows()))
+
+COLOR_VEREDICTO = {"RESPALDADA": "#b7e4c7", "INDICIO": "#ffe8a3", "REFUTADA": "#f5c6cb"}
+fig, ax = plt.subplots(figsize=(17, 0.75 * len(tabla_veredictos) + 1))
+ax.axis("off")
+celdas_v = [[h, f["experimento"], f["veredicto"], textwrap.fill(f["evidencia (números de esta corrida)"], 110)] for h, f in tabla_veredictos.iterrows()]
+t = ax.table(cellText=celdas_v, colLabels=["", "Experimento", "Veredicto", "Evidencia (números de esta corrida)"],
+             loc="center", cellLoc="left", colWidths=[0.04, 0.17, 0.1, 0.69])
+t.auto_set_font_size(False)
+t.set_fontsize(8)
+t.scale(1, 2.4)
+for (r, c_), celda in t.get_celld().items():
+    if r == 0:
+        celda.set_facecolor("#264653")
+        celda.get_text().set_color("white")
+    elif c_ == 2:
+        celda.set_facecolor(COLOR_VEREDICTO.get(celda.get_text().get_text(), "white"))
+ax.set_title("El veredicto de cada hipótesis, con el criterio definido antes de correr" + PROVISORIO, pad=12)
+guardar_fig("15_1_veredicto_hipotesis")
+plt.show()
+""")
+md(r"""
+## 15.2 Limitaciones: qué puede estar sesgando estas conclusiones
+
+Una conclusión vale tanto como el diseño que la respalda. Estas son las limitaciones que conocemos, y qué hicimos con cada una:
+
+| Limitación | Por qué importa | Qué hicimos |
+|---|---|---|
+| **El test ya se miró en corridas anteriores** | El enfoque del trabajo y algunas ideas (el ensamble, la regresión logística, la fase del halving como variable) surgieron después de ver resultados del test en versiones anteriores. Eso puede sesgar, aunque sea sin querer, hacia lo que "funcionó" | todas las decisiones nuevas se toman **solo en validación** y con reglas escritas antes (sección 1); el ensamble se elige automáticamente entre todos los pares; Holm cuenta a todos los candidatos; el "examen limpio" (desde nov-2025) da una segunda prueba |
+| **Los pre-entrenados pueden haber visto los datos** | Kronos y Chronos-2 no informan con qué fechas se entrenaron; si incluyeron 2020-2025, su validación y parte del test son optimistas | "examen limpio" con días posteriores a su publicación |
+| **Las semanas se solapan** | el target de hoy y el de mañana comparten 6 de 7 días: los 941 días del test equivalen a solo **≈ 134 semanas independientes** | p-valores por desplazamiento circular e intervalos por bloques de 30 días, que respetan ese encadenamiento |
+| **Poca potencia estadística** | con ≈ 134 semanas independientes y Holm, una mejora real pero chica (2-3 puntos, la que los profesores consideran interesante) **puede no llegar a ser significativa**. "No significativo" quiere decir "no lo pudimos demostrar", no "seguro que no existe" | lo reportamos como **indicio** cuando cumple una sola condición, en vez de esconderlo |
+| **Solo 3 ciclos de halving completos** | cualquier regularidad entre ciclos se apoya en 3 ejemplos; la red ve cada fase del ciclo una o dos veces | se declara en 7.3 y 10.7; las conclusiones sobre ciclos son descriptivas |
+| **El mercado cambió** | la volatilidad bajó de ≈ 65% (entrenamiento) a ≈ 42% anual (test), llegaron los ETFs: lo aprendido en 2013-2020 puede no aplicar | lo medimos (13.4) y probamos reentrenar (14.4) |
+| **Un solo activo y un solo exchange** | todo es BTC/USD de Bitstamp | validado contra Coinbase (3.5); la transferencia desde acciones y otras criptos se probó en 14.2 y 14.3 |
+""")
 
 # =====================================================================
 md(r"""
@@ -3576,7 +4087,7 @@ Junta en un solo zip **todos los gráficos (PNG) y tablas (CSV)** de cada paso, 
 - `predicciones.csv`: lo que dijo cada modelo para cada día.
 
 Los archivos empiezan con el número de la sección, así quedan ordenados igual que el informe:
-`03_` base de datos · `04_` historia e hitos · `05_` benchmark · `06_` respuesta (target) · `07_` patrones · `08_` baselines y Monte Carlo · `09_` CNN · `10_` LSTM · `11_` pre-entrenados · `12_` examen final · `13_` errores · `14_` descartes · `15_` conclusiones.
+`03_` base de datos · `04_` historia e hitos · `05_` benchmark · `06_` respuesta (target) · `07_` patrones · `08_` baselines y Monte Carlo · `09_` CNN · `10_` LSTM · `11_` pre-entrenados · `12_` examen final · `13_` errores · `14_` descartes · `15_` conclusiones (incluye `15_1_veredicto_hipotesis`).
 """)
 code(r"""
 import shutil
@@ -3590,6 +4101,7 @@ for n in PROBAS:
     predicciones[f"{n} confianza"] = PROBAS[n].max(1).round(4)
 for n in PROBAS_MC:
     predicciones[f"{n} confianza"] = PROBAS_MC[n].max(1).round(4)
+predicciones["Regresión logística confianza"] = PROBAS_LOG.max(1).round(4)
 predicciones.to_csv(RESULTADOS / "predicciones.csv")
 
 zip_resultados = shutil.make_archive("resultados_tp_btc", "zip", RESULTADOS)
