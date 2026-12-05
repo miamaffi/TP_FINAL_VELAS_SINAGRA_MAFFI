@@ -1,5 +1,5 @@
 ,CNN,LSTM,píxeles distintos (promedio)
-conocida,0.345,0.281,98.498
-muy conocida,0.284,0.297,78.873
-muy nueva,0.353,0.302,137.864
-rara,0.404,0.323,114.583
+conocida,0.353,0.282,98.353
+muy conocida,0.294,0.303,78.731
+muy nueva,0.357,0.307,137.71
+rara,0.416,0.328,114.525

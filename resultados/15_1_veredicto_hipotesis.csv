@@ -1,0 +1,16 @@
+hipótesis,experimento,veredicto,evidencia (números de esta corrida)
+H1,Patrones de los libros,REFUTADA,vigentes: ninguno; reales en el pasado pero apagados: tres soldados blancos
+H2,Planilla del profe,RESPALDADA,"32.0% vs 27.0% sin condición (+5.0 pts), p = 0.005"
+H3,Fase del halving (descriptiva),RESPALDADA,χ² p = 0.0000
+H4,Familias de la máquina,RESPALDADA,"vigentes: F10: semana en bajada, termina con vela roja fuerte; reales en el pasado pero apagados: F6: semana en subida, termina con vela chica, F8: semana en subida, termina con vela verde fuerte, F9: semana quieta, termina con vela chica"
+H5,Reglas simples y Monte Carlo,INDICIO,"Inercia: accuracy 34.6% (+2.2 pts vs clase mayoritaria), p Holm 1.00 | MC historia: accuracy 38.6% (+6.2 pts vs clase mayoritaria), p Holm 0.09"
+H6,Regresión logística,REFUTADA,"Logística: accuracy 32.6% (+0.2 pts vs clase mayoritaria), p Holm 1.00"
+H7,CNN,INDICIO,"CNN: accuracy 35.5% (+3.2 pts vs clase mayoritaria), p Holm 1.00"
+H8,LSTM,REFUTADA,"LSTM: accuracy 30.5% (-1.9 pts vs clase mayoritaria), p Holm 1.00"
+H9,Foto vs secuencia,REFUTADA,"validación CNN 0.355 vs LSTM 0.389 (dif -0.034, ruido ±0.005); test dif +0.050"
+H10,Ventana,RESPALDADA,"ventana elegida: CNN 5, LSTM 10 (mínima probada: 5)"
+H11,Hiperparámetros,REFUTADA,CNN: se mantuvo la estándar; LSTM: se mantuvo la estándar
+H12,Fase del halving como variable,RESPALDADA,"CNN: 0.355 → 0.403 (+0.048, ruido ±0.004); LSTM: 0.389 → 0.426 (+0.037, ruido ±0.005)"
+H13,Pre-entrenados,INDICIO,"Kronos: accuracy 37.0% (+4.6 pts vs clase mayoritaria), p Holm 1.00 | Chronos-2: accuracy 34.7% (+2.3 pts vs clase mayoritaria), p Holm 1.00 | examen limpio: Kronos 0.363, Chronos-2 0.331"
+H14,Ensamble,REFUTADA,"no supera a sus componentes en validación | test: Ensamble LSTM + Inercia: accuracy 30.4% (-2.0 pts vs clase mayoritaria), p Holm 1.00"
+H15,Más datos,REFUTADA,"CNN + acciones: 0.336 vs base 0.361, LSTM + acciones: 0.358 vs base 0.392, CNN + criptos: 0.355 vs base 0.361, LSTM + criptos: 0.370 vs base 0.392"

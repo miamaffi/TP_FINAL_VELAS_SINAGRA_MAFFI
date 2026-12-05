@@ -1,12 +1,16 @@
-modelo,tipo,balanced_acc,IC95 desde,IC95 hasta,accuracy,p_valor,dias_acertados,errores_leves,errores_graves,dias,p_corregido (Holm),significativo
-Azar,Baseline,0.3167,0.2915,0.3443,0.3167,0.8601,298,445,198,941,1.0,no
-Siempre sube,Baseline,0.3333,0.3333,0.3333,0.3273,1.0,308,322,311,941,1.0,no
-Martillo,Baseline,0.3334,0.3303,0.3362,0.3422,0.6274,322,617,2,941,1.0,no
-Inercia,Baseline,0.3439,0.295,0.375,0.3443,0.2757,324,401,216,941,1.0,no
-Gemela del pasado,Baseline,0.3394,0.2973,0.3719,0.339,0.3536,319,406,216,941,1.0,no
-Monte Carlo (paseo aleatorio),Simulación,0.3145,0.2852,0.3434,0.3103,0.9481,292,324,325,941,1.0,no
-Monte Carlo (historia del último año),Simulación,0.3858,0.3135,0.4423,0.3826,0.006,360,328,253,941,0.0659,no
-CNN,Red propia,0.3422,0.3118,0.3698,0.3464,0.2238,326,505,110,941,1.0,no
-LSTM,Red propia,0.296,0.2675,0.3287,0.3007,0.959,283,570,88,941,1.0,no
-Kronos (pre-entrenado),Pre-entrenado,0.388,0.3415,0.4496,0.3868,0.04,364,393,184,941,0.3996,no
-Chronos-2 (pre-entrenado),Pre-entrenado,0.3379,0.3298,0.3517,0.3464,0.2667,326,603,12,941,1.0,no
+modelo,tipo,balanced_acc,IC95 desde,IC95 hasta,accuracy,p_valor,dias_acertados,errores_leves,errores_graves,dias,p_corregido (Holm),significativo,vs clase mayoritaria (puntos)
+Azar,Baseline,0.3194,0.2895,0.3434,0.3193,0.8232,304,449,199,952,1.0,no,-0.4202
+Siempre sube,Baseline,0.3333,0.3333,0.3333,0.3235,1.0,308,326,318,952,1.0,no,0.0
+Martillo,Baseline,0.3334,0.3304,0.3363,0.3424,0.5904,326,623,3,952,1.0,no,1.8908
+Inercia,Baseline,0.3451,0.298,0.3806,0.3456,0.2747,329,407,216,952,1.0,no,2.2059
+Gemela del pasado,Baseline,0.3401,0.2994,0.373,0.3393,0.3187,323,411,218,952,1.0,no,1.5756
+Monte Carlo (paseo aleatorio),Simulación,0.3152,0.2842,0.3439,0.3109,0.9151,296,328,328,952,1.0,no,-1.2605
+Monte Carlo (historia del último año),Simulación,0.3897,0.3186,0.4483,0.3855,0.006,367,332,253,952,0.0899,no,6.1975
+Regresión logística,ML simple,0.329,0.285,0.3608,0.3256,0.5504,310,338,304,952,1.0,no,0.2101
+CNN,Red propia,0.3497,0.3212,0.3761,0.355,0.1389,338,523,91,952,1.0,no,3.1513
+LSTM,Red propia,0.2996,0.2668,0.3288,0.3046,0.9281,290,574,88,952,1.0,no,-1.8908
+CNN + halving,Red propia,0.3551,0.3042,0.4075,0.3519,0.2587,335,375,242,952,1.0,no,2.8361
+LSTM + halving,Red propia,0.3453,0.2967,0.3914,0.3456,0.3506,329,401,222,952,1.0,no,2.2059
+Kronos (pre-entrenado),Pre-entrenado,0.3705,0.3282,0.425,0.3697,0.1499,352,399,201,952,1.0,no,4.6218
+Chronos-2 (pre-entrenado),Pre-entrenado,0.3378,0.3298,0.3508,0.3466,0.2687,330,610,12,952,1.0,no,2.3109
+Ensamble LSTM + Inercia,Ensamble,0.2975,0.266,0.323,0.3036,1.0,289,613,50,952,1.0,no,-1.9958

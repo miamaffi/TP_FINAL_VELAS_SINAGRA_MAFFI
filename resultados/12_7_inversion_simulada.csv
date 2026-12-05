@@ -1,13 +1,17 @@
 ,capital final (USD),semanas invertido
-Siempre sube,923.477,1.0
-Comprar y mantener,923.5,1.0
+Siempre sube,911.79,1.0
+Comprar y mantener,911.812,1.0
 Martillo,956.667,0.007
 Chronos-2 (pre-entrenado),1000.0,0.0
+Ensamble LSTM + Inercia,1006.303,0.088
+Regresión logística,1013.998,0.471
 LSTM,1022.276,0.096
-Inercia,1034.389,0.281
-Monte Carlo (paseo aleatorio),1050.993,0.526
-CNN,1065.515,0.119
-Azar,1287.895,0.289
-Kronos (pre-entrenado),1337.902,0.274
-Monte Carlo (historia del último año),1640.901,0.563
-Gemela del pasado,1874.469,0.437
+Inercia,1034.389,0.279
+Monte Carlo (paseo aleatorio),1049.942,0.522
+CNN,1066.874,0.118
+LSTM + halving,1115.721,0.206
+Azar,1287.895,0.287
+CNN + halving,1587.582,0.434
+Kronos (pre-entrenado),1607.928,0.324
+Monte Carlo (historia del último año),1640.901,0.559
+Gemela del pasado,1850.745,0.441

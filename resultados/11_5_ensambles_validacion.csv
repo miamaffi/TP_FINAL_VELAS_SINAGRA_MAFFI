@@ -1,0 +1,22 @@
+ensamble,% días que coinciden,validación ensamble,validación a,validación b,¿supera a los dos?
+LSTM + Inercia,0.4881,0.393,0.4012,0.3549,no
+MC historia + LSTM,0.2929,0.3902,0.3937,0.4012,no
+MC historia + Logística,0.5035,0.3849,0.3937,0.3729,no
+LSTM + Logística,0.4338,0.3816,0.4012,0.3729,no
+MC historia + CNN,0.2552,0.3728,0.3937,0.3576,no
+MC historia + Inercia,0.4045,0.37,0.3937,0.3549,no
+CNN + Inercia,0.4728,0.3681,0.3576,0.3549,sí
+Logística + Inercia,0.5216,0.3634,0.3729,0.3549,no
+CNN + Logística,0.4603,0.3629,0.3576,0.3729,no
+Kronos + Logística,0.258,0.3629,0.3623,0.3729,no
+CNN + LSTM,0.6192,0.3578,0.3576,0.4012,no
+Chronos-2 + LSTM,0.6081,0.3496,0.3499,0.4012,no
+MC historia + Kronos,0.2483,0.3478,0.3937,0.3623,no
+Kronos + Inercia,0.2273,0.3476,0.3623,0.3549,no
+Kronos + LSTM,0.2622,0.3454,0.3623,0.4012,no
+Chronos-2 + Inercia,0.3905,0.3431,0.3499,0.3549,no
+Chronos-2 + CNN,0.6722,0.3427,0.3499,0.3576,no
+Chronos-2 + Logística,0.2943,0.3392,0.3499,0.3729,no
+Kronos + CNN,0.2455,0.3385,0.3623,0.3576,no
+MC historia + Chronos-2,0.1506,0.3354,0.3937,0.3499,no
+Kronos + Chronos-2,0.2218,0.3312,0.3623,0.3499,no

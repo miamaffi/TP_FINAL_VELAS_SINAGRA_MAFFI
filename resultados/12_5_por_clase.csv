@@ -1,7 +1,7 @@
 ,modelo,clase,detectó (recall),"cuando lo dijo, acertó (precisión)"
-0,CNN,baja,0.199,0.369
-1,CNN,lateral,0.655,0.349
-2,CNN,sube,0.172,0.315
-3,LSTM,baja,0.122,0.268
-4,LSTM,lateral,0.655,0.315
+0,CNN,baja,0.142,0.378
+1,CNN,lateral,0.745,0.356
+2,CNN,sube,0.162,0.333
+3,LSTM,baja,0.132,0.286
+4,LSTM,lateral,0.656,0.317
 5,LSTM,sube,0.11,0.264

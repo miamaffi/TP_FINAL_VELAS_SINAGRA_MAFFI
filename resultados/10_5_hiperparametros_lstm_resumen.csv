@@ -1,0 +1,10 @@
+combinación,promedio,desvio
+"lr 0.0005, memoria 16",0.3655,0.0301
+"lr 0.0005, memoria 32",0.3818,0.0274
+"lr 0.0005, memoria 64",0.3895,0.0057
+"lr 0.001, memoria 16",0.3882,0.0089
+"lr 0.001, memoria 32",0.3892,0.0049
+"lr 0.001, memoria 64",0.387,0.0067
+"lr 0.002, memoria 16",0.3817,0.0059
+"lr 0.002, memoria 32",0.3861,0.0084
+"lr 0.002, memoria 64",0.3881,0.008

@@ -11,8 +11,8 @@ hito,período,pasó,CNN dijo,LSTM dijo,Kronos dijo
 15-12-2018 subida +306%,train,sin predicción fuera de muestra (las redes aprendieron con estos días),,,
 26-06-2019 caída -63%,train,sin predicción fuera de muestra (las redes aprendieron con estos días),,,
 12-03-2020 subida +1213%,train,sin predicción fuera de muestra (las redes aprendieron con estos días),,,
-13-04-2021 caída -53%,val,sube 0 · lateral 1 · baja 6,sube 2 · lateral 3 · baja 2,sube 1 · lateral 3 · baja 3,
-20-07-2021 subida +127%,val,sube 7 · lateral 0 · baja 0,sube 2 · lateral 5 · baja 0,sube 1 · lateral 6 · baja 0,
-08-11-2021 caída -77%,val,sube 0 · lateral 0 · baja 7,sube 2 · lateral 3 · baja 2,sube 3 · lateral 0 · baja 4,
+13-04-2021 caída -53%,val,sube 0 · lateral 1 · baja 6,sube 2 · lateral 5 · baja 0,sube 1 · lateral 3 · baja 3,
+20-07-2021 subida +127%,val,sube 7 · lateral 0 · baja 0,sube 3 · lateral 4 · baja 0,sube 1 · lateral 6 · baja 0,
+08-11-2021 caída -77%,val,sube 0 · lateral 0 · baja 7,sube 2 · lateral 4 · baja 1,sube 3 · lateral 0 · baja 4,
 21-11-2022 subida +691%,val,sube 0 · lateral 7 · baja 0,sube 0 · lateral 6 · baja 1,sube 0 · lateral 7 · baja 0,
-06-10-2025 caída -53%,test,sube 0 · lateral 0 · baja 7,sube 1 · lateral 5 · baja 1,sube 4 · lateral 2 · baja 1,sube 0 · lateral 2 · baja 5
+06-10-2025 caída -64%,test,sube 0 · lateral 0 · baja 7,sube 1 · lateral 6 · baja 0,sube 4 · lateral 2 · baja 1,sube 1 · lateral 1 · baja 5
