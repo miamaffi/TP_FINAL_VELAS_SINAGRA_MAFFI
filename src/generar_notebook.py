@@ -1900,7 +1900,7 @@ FOTO  1 canal × 64 alto × 3N ancho
 ### Cada decisión, y en base a qué la tomamos
 | Pieza | Qué elegimos | En base a qué |
 |---|---|---|
-| **Tamaño de la red** | 3 bloques, 16-32-64 filtros (≈ 30 mil parámetros) | **Tenemos pocos datos** (≈ 2.700 fotos de entrenamiento). Una red grande (millones de parámetros, como ResNet) los **memorizaría** en vez de aprender. Jiang et al. usan 2-3 bloques con muchos más datos; nosotros nos quedamos en el extremo chico. |
+| **Tamaño de la red** | 3 bloques, 16-32-64 filtros (≈ 42 mil parámetros) | **Tenemos pocos datos** (≈ 2.700 fotos de entrenamiento). Una red grande (millones de parámetros, como ResNet) los **memorizaría** en vez de aprender. Jiang et al. usan 2-3 bloques con muchos más datos; nosotros nos quedamos en el extremo chico. |
 | **Filtro de 5 alto × 3 ancho** | 3 píxeles de ancho | **3 píxeles = exactamente una vela.** El primer bloque mira una vela por vez; los siguientes, al apilarse, ven 2, 3, 4 velas vecinas. 5 de alto mira un tramo vertical de la vela (mecha + borde del cuerpo). |
 | **Achicar solo el alto** (*max-pooling* 2×1) | el ancho no se achica | El ancho es **el tiempo**: si lo achicáramos, mezclaríamos velas de días distintos demasiado pronto. El alto sí se puede resumir (la posición exacta de un píxel importa poco). Igual que Jiang et al. |
 | **Normalización** (*batch norm*) | después de cada convolución | Estabiliza y acelera el entrenamiento; con pocos datos ayuda a que no dependa tanto de la suerte del arranque. |
@@ -2495,7 +2495,7 @@ Es como comparar a un estudiante que estudió solo los ciclos de Bitcoin (nuestr
 | Quién | Shi et al., aceptado en **AAAI 2026** | **Amazon**, 2025 | nosotros |
 | Con qué aprendió | **más de 12.000 millones de velas** (*K-lines*) de 45 mercados del mundo | millones de series de tiempo de todo tipo (energía, clima, ventas, finanzas...) | ≈ 2.700 días de Bitcoin |
 | Qué mira | **velas completas** (apertura, máximo, mínimo, cierre, volumen) | una serie de números (usamos el cierre) | velas completas |
-| Tamaño | Kronos-small: ≈ 25 millones de parámetros | ≈ 120 millones de parámetros | ≈ 5 a 30 mil parámetros |
+| Tamaño | Kronos-small: ≈ 25 millones de parámetros | ≈ 120 millones de parámetros | ≈ 5 a 42 mil parámetros |
 | Contexto que usamos | las últimas 400 velas | las últimas 400 velas | 5 a 60 velas |
 
 También probamos un tercer pre-entrenado, de otro tipo: **ResNet-18**, una red de **imágenes** entrenada con **ImageNet**. No mejoró en validación y quedó entre los descartes (14.6).
